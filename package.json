@@ -1,6 +1,6 @@
 {
   "name": "eyeprotector",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Cross-platform eye-protection and break reminder app",
   "main": "./out/main/index.js",
   "author": "iStoreJaber",
