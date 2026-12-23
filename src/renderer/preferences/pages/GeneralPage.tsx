@@ -1,4 +1,4 @@
-import { Card, NumberSelect, Row, Switch, VolumeSlider, COLORS, fmtSeconds } from '../components/controls'
+import { Card, Row, Switch, VolumeSlider, COLORS } from '../components/controls'
 import type { AppSettings } from '../../../shared/settings'
 import type { ReactNode } from 'react'
 
@@ -47,7 +47,7 @@ export function GeneralPage({
       </div>
 
       <GroupLabel>Sounds</GroupLabel>
-      <div className="mb-7">
+      <div>
         <Card>
           <Row label="Play sound on reminders">
             <Switch
@@ -63,18 +63,6 @@ export function GeneralPage({
           </Row>
         </Card>
       </div>
-
-      <GroupLabel>Breaks</GroupLabel>
-      <Card>
-        <Row label="Pre-break warning" last>
-          <NumberSelect
-            value={settings.preBreakWarningSec}
-            presets={[0, 5, 10, 15, 20, 30]}
-            format={(n) => (n === 0 ? 'Off' : fmtSeconds(n))}
-            onChange={(v) => update({ preBreakWarningSec: v })}
-          />
-        </Row>
-      </Card>
     </div>
   )
 }

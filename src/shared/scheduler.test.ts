@@ -80,6 +80,16 @@ describe('SchedulerEngine', () => {
     expect(e.getNextBreak()).toEqual({ type: 'short', dueAt: now + 5 * 60_000 })
   })
 
+  it('postponing a long break also holds back a short break due sooner', () => {
+    const e = new SchedulerEngine(config)
+    e.start(0)
+    e.skip(config.longIntervalMs - config.shortIntervalMs + 40_000) // short due 40s after long
+    const now = config.longIntervalMs
+    expect(e.getNextBreak()?.type).toBe('long')
+    e.postpone(5 * 60_000, now)
+    expect(e.getNextBreak()?.dueAt).toBe(now + 5 * 60_000)
+  })
+
   it('pause preserves remaining time and resume re-anchors it', () => {
     const e = new SchedulerEngine(config)
     e.start(0)

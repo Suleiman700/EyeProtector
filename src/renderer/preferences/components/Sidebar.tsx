@@ -1,7 +1,7 @@
 import { COLORS } from './controls'
 import type { ReactNode } from 'react'
 
-export type PageId = 'general' | 'breaks' | 'blink' | 'reminders' | 'insights' | 'about'
+export type PageId = 'general' | 'breaks' | 'blink' | 'reminders' | 'insights' | 'about' | 'dev'
 
 interface Item {
   id: PageId
@@ -63,6 +63,17 @@ const GLYPH_CHART = (
   </>
 )
 
+const GLYPH_CODE = (
+  <path
+    d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5"
+    stroke="currentColor"
+    strokeWidth="1.6"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    fill="none"
+  />
+)
+
 const SECTIONS: { header: string | null; items: Item[] }[] = [
   {
     header: null,
@@ -80,7 +91,16 @@ const SECTIONS: { header: string | null; items: Item[] }[] = [
   {
     header: 'EyeProtector',
     items: [{ id: 'about', label: 'About', color: '#FF9500', glyph: GLYPH_INFO }]
-  }
+  },
+  // Stripped from production builds.
+  ...(import.meta.env.DEV
+    ? [
+        {
+          header: 'Development',
+          items: [{ id: 'dev' as const, label: 'Developer', color: '#1C1C1E', glyph: GLYPH_CODE }]
+        }
+      ]
+    : [])
 ]
 
 export function Sidebar({

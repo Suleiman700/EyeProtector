@@ -98,10 +98,20 @@ export class SchedulerEngine {
     this.currentBreak = null
   }
 
+  /**
+   * Delay the current/next break by `ms`. The other break type moves too if it
+   * would land sooner, so "postpone 5 min" really means no break for 5 min.
+   */
   postpone(ms: number, now: number): void {
     const type = this.currentBreak?.type ?? this.getNextBreak()?.type
-    if (type === 'short') this.nextShortAt = now + ms
-    else if (type === 'long') this.nextLongAt = now + ms
+    const until = now + ms
+    if (type === 'short') {
+      this.nextShortAt = until
+      this.nextLongAt = Math.max(this.nextLongAt, until)
+    } else if (type === 'long') {
+      this.nextLongAt = until
+      this.nextShortAt = Math.max(this.nextShortAt, until)
+    }
     this.status = 'running'
     this.currentBreak = null
   }

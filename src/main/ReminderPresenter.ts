@@ -1,5 +1,6 @@
 import { BrowserWindow, globalShortcut, screen } from 'electron'
 import { join } from 'path'
+import { holdDoneShortcut } from './DoneShortcut'
 import { IPC, type ReminderAction, type ReminderPayload } from '../shared/ipc'
 
 const BANNER_W = 380
@@ -17,6 +18,7 @@ export class ReminderPresenter {
   private current: ReminderPayload | null = null
   private timer: NodeJS.Timeout | null = null
   private escRegistered = false
+  private releaseDone: (() => void) | null = null
   private closing = false
   private session: { shownAt: number; plannedMs: number; mode: string; record: boolean } | null =
     null
@@ -61,6 +63,8 @@ export class ReminderPresenter {
         focusable: false,
         alwaysOnTop: true,
         show: false,
+        // Non-activating panel: clicking it doesn't steal focus from the user's app.
+        ...(process.platform === 'darwin' ? { type: 'panel' as const } : {}),
         webPreferences: {
           preload: join(__dirname, '../preload/index.js'),
           contextIsolation: true,
@@ -86,6 +90,7 @@ export class ReminderPresenter {
     if (!isBanner) {
       globalShortcut.register('Escape', () => this.handleAction('skip'))
       this.escRegistered = true
+      this.releaseDone = holdDoneShortcut(() => this.handleAction('complete'))
     }
 
     // Auto-end: overlay auto-completes (you rested); banner auto-dismisses as
@@ -121,6 +126,8 @@ export class ReminderPresenter {
   }
 
   private destroy(): void {
+    this.releaseDone?.()
+    this.releaseDone = null
     if (this.escRegistered) {
       globalShortcut.unregister('Escape')
       this.escRegistered = false

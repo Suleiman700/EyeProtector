@@ -30,6 +30,11 @@ const api = {
   },
   takeBreakNow: (type?: 'short' | 'long'): void => ipcRenderer.send(IPC.takeBreakNow, type),
   getBreak: (): Promise<BreakPayload | null> => ipcRenderer.invoke(IPC.getBreak),
+  /** From the pre-break warning banner. */
+  postponeUpcomingBreak: (): void => ipcRenderer.send(IPC.postponeUpcoming),
+  /** Dev builds only: bring the next scheduled break forward, warning included. */
+  devBreakSoon: (): void => ipcRenderer.send(IPC.devBreakSoon),
+  devBlinkSoon: (): void => ipcRenderer.send(IPC.devBlinkSoon),
   takeBlinkNow: (): void => ipcRenderer.send(IPC.takeBlinkNow),
   blinkDone: (): void => ipcRenderer.send(IPC.blinkDone),
   getAppInfo: (): Promise<AppInfo> => ipcRenderer.invoke(IPC.getAppInfo),

@@ -1,14 +1,18 @@
 import { BrowserWindow, globalShortcut, screen } from 'electron'
 import { join } from 'path'
+import { holdDoneShortcut } from './DoneShortcut'
 import { IPC, BREAK_EXTEND_MS, type BreakPayload } from '../shared/ipc'
 
 export class OverlayManager {
   private wins: BrowserWindow[] = []
   private currentPayload: BreakPayload | null = null
   private shortcuts: string[] = []
+  private releaseDone: (() => void) | null = null
 
   /** Invoked when the user skips a non-strict break (ESC or X). */
   onEscape: (() => void) | null = null
+  /** Invoked when the user hides a non-strict break but counts it (Space/Enter). */
+  onDone: (() => void) | null = null
   /** Invoked when the user postpones a non-strict break (P). */
   onPostpone: (() => void) | null = null
 
@@ -42,6 +46,8 @@ export class OverlayManager {
         // whatever the user was typing in, and macOS never hands it back when the
         // break ends.
         show: false,
+        // Non-activating panel: clicking it doesn't steal focus from the user's app.
+        ...(process.platform === 'darwin' ? { type: 'panel' as const } : {}),
         backgroundColor: '#0b1220',
         webPreferences: {
           preload: join(__dirname, '../preload/index.js'),
@@ -76,6 +82,7 @@ export class OverlayManager {
       register('Escape', () => this.onEscape?.())
       register('X', () => this.onEscape?.())
       register('P', () => this.onPostpone?.())
+      this.releaseDone = holdDoneShortcut(() => this.onDone?.())
     }
     const extend = (): void => this.extend(BREAK_EXTEND_MS)
     register('Up', extend)
@@ -100,6 +107,8 @@ export class OverlayManager {
   }
 
   private unregisterShortcuts(): void {
+    this.releaseDone?.()
+    this.releaseDone = null
     for (const accel of this.shortcuts) globalShortcut.unregister(accel)
     this.shortcuts = []
   }

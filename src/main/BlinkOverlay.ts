@@ -1,5 +1,6 @@
 import { BrowserWindow, screen, globalShortcut } from 'electron'
 import { join } from 'path'
+import { holdDoneShortcut } from './DoneShortcut'
 
 /** How strong the blur+tint backdrop reads (0..1). ~half-transparent per design. */
 const FROST_OPACITY = 0.55
@@ -17,7 +18,8 @@ const FROST_HTML =
  * Blink reminder built from stacked window pairs (frost + mascot face), one
  * pair per display so every monitor is covered. Both layers fade in/out
  * together and never take focus; they swallow mouse input while visible. ESC
- * dismisses early (a single global shortcut). Only the primary display's face
+ * dismisses early as skipped; Space/Enter dismiss early as completed (global
+ * shortcuts). Only the primary display's face
  * window (`?primary=1`) plays the chime and fires blinkDone.
  */
 export interface BlinkRecord {
@@ -33,6 +35,7 @@ export class BlinkOverlay {
   private fadeTimers = new Set<NodeJS.Timeout>()
   private closing = false
   private escRegistered = false
+  private releaseDone: (() => void) | null = null
 
   /** Set by the main process to feed completed/skipped blinks into Insights. */
   onRecord: ((r: BlinkRecord) => void) | null = null
@@ -42,7 +45,7 @@ export class BlinkOverlay {
     return this.frostWins.length > 0 || this.faceWins.length > 0
   }
 
-  show(durationMs = 4000, opts: { record?: boolean } = {}): void {
+  show(durationMs = 4000, opts: { record?: boolean; strict?: boolean } = {}): void {
     if (this.isVisible()) this.destroy()
     this.session = { shownAt: Date.now(), plannedMs: durationMs, record: opts.record ?? false }
     this.closing = false
@@ -66,6 +69,11 @@ export class BlinkOverlay {
         skipTaskbar: true,
         focusable: false,
         alwaysOnTop: true,
+        // Without this the constructor shows *and activates* the window, stealing
+        // focus from the user's app; macOS never hands it back on close.
+        show: false,
+        // Non-activating panel: clicking the overlay doesn't steal focus either.
+        ...(process.platform === 'darwin' ? { type: 'panel' as const } : {}),
         opacity: 0
       } as const
 
@@ -111,8 +119,12 @@ export class BlinkOverlay {
 
     // The overlays never take focus, so a single global ESC shortcut, held only
     // while visible, offers press-ESC-to-dismiss across all displays.
-    globalShortcut.register('Escape', () => this.close('skipped'))
-    this.escRegistered = true
+    // Strict blinks register nothing and simply run their full duration.
+    if (!opts.strict) {
+      globalShortcut.register('Escape', () => this.close('skipped'))
+      this.escRegistered = true
+      this.releaseDone = holdDoneShortcut(() => this.close('completed'))
+    }
 
     if (this.safety) clearTimeout(this.safety)
     this.safety = setTimeout(() => this.close('completed'), durationMs + 2000)
@@ -157,6 +169,8 @@ export class BlinkOverlay {
   }
 
   private destroy(): void {
+    this.releaseDone?.()
+    this.releaseDone = null
     if (this.escRegistered) {
       globalShortcut.unregister('Escape')
       this.escRegistered = false

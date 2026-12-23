@@ -5,9 +5,10 @@ import {
   Switch,
   COLORS,
   fmtMinutes,
-  fmtSeconds
+  fmtSeconds,
+  fmtSecondsOrOff
 } from '../components/controls'
-import { BLINK_DURATION_OPTIONS } from '../../../shared/settings'
+import { BLINK_DURATION_OPTIONS, BLINK_WARNING_OPTIONS } from '../../../shared/settings'
 import type { AppSettings } from '../../../shared/settings'
 
 const ICON_BLINK = (
@@ -44,12 +45,26 @@ export function BlinkPage({
               onChange={(v) => update({ blink: { ...settings.blink, enabled: v } })}
             />
           </Row>
+          <Row label="Strict (cannot skip)">
+            <Switch
+              checked={settings.blink.strict}
+              onChange={(v) => update({ blink: { ...settings.blink, strict: v } })}
+            />
+          </Row>
           <Row label="Show every">
             <NumberSelect
               value={settings.blink.intervalMin}
               presets={[1, 2, 3, 5, 10, 15, 20, 30]}
               format={fmtMinutes}
               onChange={(v) => update({ blink: { ...settings.blink, intervalMin: v } })}
+            />
+          </Row>
+          <Row label="Warn before">
+            <NumberSelect
+              value={settings.blink.warningSec}
+              presets={BLINK_WARNING_OPTIONS}
+              format={fmtSecondsOrOff}
+              onChange={(v) => update({ blink: { ...settings.blink, warningSec: v } })}
             />
           </Row>
           <Row label="Duration" last>

@@ -4,7 +4,13 @@ import type { SettingsStore } from './SettingsStore'
 import type { OverlayManager } from './OverlayManager'
 import type { StatsStore } from './StatsStore'
 import type { BreakType } from '../shared/scheduler'
-import type { BreakAction, BreakPayload, StatusPayload } from '../shared/ipc'
+import type { BreakWarning } from './BreakWarning'
+import {
+  POSTPONE_MS,
+  type BreakAction,
+  type BreakPayload,
+  type StatusPayload
+} from '../shared/ipc'
 
 /** The break currently on screen, tracked so we can measure actual rest time. */
 interface ActiveBreak {
@@ -20,15 +26,21 @@ export class BreakController {
   private ticker: NodeJS.Timeout | null = null
   private active: ActiveBreak | null = null
   private tickMs = 1000
+  /** dueAt of the break whose warning is on screen, or null. */
+  private warnedFor: number | null = null
 
   constructor(
     private settings: SettingsStore,
     private overlay: OverlayManager,
     private broadcastStatus: (s: StatusPayload) => void,
-    private stats: StatsStore
+    private stats: StatsStore,
+    private warning: BreakWarning
   ) {
     this.engine = new SchedulerEngine(toSchedulerConfig(settings.get()))
-    settings.onChange((s) => this.engine.updateConfig(toSchedulerConfig(s), Date.now()))
+    settings.onChange((s) => {
+      this.engine.updateConfig(toSchedulerConfig(s), Date.now())
+      this.updateWarning(Date.now())
+    })
   }
 
   start(): void {
@@ -39,6 +51,7 @@ export class BreakController {
   stop(): void {
     if (this.ticker) clearInterval(this.ticker)
     this.ticker = null
+    this.hideWarning()
   }
 
   /** Adjust the poll interval (battery saver slows it); restarts if running. */
@@ -55,13 +68,50 @@ export class BreakController {
     if (this.engine.getStatus() === 'running' && this.engine.isDue(now)) {
       this.beginBreak(now, undefined, true)
     }
+    this.updateWarning(now)
     this.broadcastStatus({
       status: this.engine.getStatus(),
       msUntilNext: this.engine.msUntilNext(now)
     })
   }
 
+  /** Show the heads-up once per break when it's near; drop it if the break moved. */
+  private updateWarning(now: number): void {
+    const next = this.engine.getStatus() === 'running' ? this.engine.getNextBreak() : null
+    if (this.warnedFor !== null && next?.dueAt !== this.warnedFor) this.hideWarning()
+    if (!next || !this.ticker || this.warnedFor !== null) return
+    const s = this.settings.get()
+    const left = next.dueAt - now
+    if (left <= 0 || left > s.preBreakWarningSec * 1000) return
+    this.warnedFor = next.dueAt
+    this.warning.show({ ...next, canPostpone: !s[next.type].strict })
+  }
+
+  private hideWarning(): void {
+    if (this.warnedFor === null) return
+    this.warnedFor = null
+    this.warning.hide()
+  }
+
+  /** "Postpone" on the warning banner. Strict breaks can't be postponed. */
+  postponeUpcoming(): void {
+    const next = this.engine.getNextBreak()
+    if (this.warnedFor === null || !next || this.settings.get()[next.type].strict) return
+    const now = Date.now()
+    this.engine.postpone(POSTPONE_MS, now)
+    this.updateWarning(now)
+  }
+
+  /** Dev only: make the next break due shortly, going through the real warning. */
+  devBreakSoon(): void {
+    if (this.engine.getStatus() !== 'running') return
+    const now = Date.now()
+    this.engine.postpone((this.settings.get().preBreakWarningSec || 5) * 1000, now)
+    this.updateWarning(now)
+  }
+
   private beginBreak(now: number, forceType: BreakType | undefined, record: boolean): void {
+    this.hideWarning()
     const { type } = this.engine.beginBreak(now, forceType)
     const s = this.settings.get()
     const durationMs = type === 'short' ? s.short.durationSec * 1000 : s.long.durationSec * 1000
@@ -88,7 +138,7 @@ export class BreakController {
     const now = Date.now()
     if (action === 'complete') this.engine.completeBreak(now)
     else if (action === 'skip') this.engine.skip(now)
-    else if (action === 'postpone') this.engine.postpone(5 * 60_000, now)
+    else if (action === 'postpone') this.engine.postpone(POSTPONE_MS, now)
     this.recordActive(action, now)
     this.overlay.close()
   }

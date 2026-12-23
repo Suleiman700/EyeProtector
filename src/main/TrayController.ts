@@ -2,6 +2,11 @@ import { Tray, Menu, nativeImage, type NativeImage } from 'electron'
 import { join } from 'path'
 import { FOCUS_PRESETS_MIN } from '../shared/ipc'
 
+const IS_MAC = process.platform === 'darwin'
+
+/** The black macOS template glyph would vanish on a dark Windows taskbar. */
+const trayAsset = (name: string): string => join(__dirname, `../../resources/${name}.png`)
+
 interface TrayHandlers {
   openPreferences(): void
   takeBreakNow(): void
@@ -20,13 +25,14 @@ export class TrayController {
   private focusUntil: number | null = null
 
   constructor(private handlers: TrayHandlers) {
-    this.iconEnabled = nativeImage.createFromPath(
-      join(__dirname, '../../resources/trayTemplate.png')
-    )
-    this.iconEnabled.setTemplateImage(true)
+    this.iconEnabled = nativeImage.createFromPath(trayAsset(IS_MAC ? 'trayTemplate' : 'trayColor'))
+    if (IS_MAC) this.iconEnabled.setTemplateImage(true)
     this.iconDisabled = this.buildDisabledIcon()
     this.tray = new Tray(this.iconEnabled)
     this.tray.setToolTip('EyeProtector')
+    // macOS opens the menu on click; elsewhere a left click opens the window
+    // and the menu is on right click.
+    if (!IS_MAC) this.tray.on('click', () => this.handlers.openPreferences())
     this.render()
   }
 
@@ -72,9 +78,7 @@ export class TrayController {
   }
 
   private buildDisabledIconUnsafe(): NativeImage {
-    const base = nativeImage.createFromPath(
-      join(__dirname, '../../resources/trayTemplate@2x.png')
-    )
+    const base = nativeImage.createFromPath(trayAsset(IS_MAC ? 'trayTemplate@2x' : 'trayColor'))
     // getSize() is logical (e.g. 16×16); toBitmap() is physical pixels (32×32
     // for an @2x asset). Derive the real pixel dimensions + scale factor from
     // the buffer so createFromBitmap gets a matching size.
@@ -99,7 +103,7 @@ export class TrayController {
       }
     }
     const img = nativeImage.createFromBitmap(buf, { width, height, scaleFactor })
-    img.setTemplateImage(true)
+    if (IS_MAC) img.setTemplateImage(true)
     return img
   }
 

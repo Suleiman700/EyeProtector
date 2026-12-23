@@ -162,7 +162,7 @@ export function BreakScreen(): JSX.Element | null {
 
         {!payload.strict && (
           <p className="mt-6 text-[10px] font-medium uppercase tracking-[0.2em] text-white/35">
-            X skip · P postpone · ↑ add 1 min
+            space / enter done · X skip · P postpone · ↑ add 1 min
           </p>
         )}
 

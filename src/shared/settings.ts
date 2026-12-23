@@ -12,8 +12,14 @@ export interface BlinkSettings {
   enabled: boolean
   intervalMin: number
   durationSec: number
+  /** Heads-up banner this many seconds before a blink; 0 = off. */
+  warningSec: number
+  /** No early dismissal: ESC and Space/Enter are ignored. */
+  strict: boolean
 }
 
+export const BREAK_WARNING_OPTIONS = [0, 5, 10, 15, 20, 30] // seconds, 0 = off
+export const BLINK_WARNING_OPTIONS = [0, 3, 5, 10] // seconds, 0 = off
 export const BLINK_DURATION_OPTIONS = [2, 4, 6, 8, 10, 15] // seconds
 
 export interface AppSettings {
@@ -36,7 +42,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   schemaVersion: 1,
   short: { enabled: true, intervalMin: 20, durationSec: 20, strict: false },
   long: { enabled: true, intervalMin: 60, durationSec: 300, strict: false },
-  blink: { enabled: true, intervalMin: 5, durationSec: 4 },
+  blink: { enabled: true, intervalMin: 5, durationSec: 4, warningSec: 0, strict: false },
   reminders: defaultReminders(),
   preBreakWarningSec: 10,
   sound: { enabled: true, volume: 0.6 },

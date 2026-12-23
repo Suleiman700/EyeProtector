@@ -99,7 +99,7 @@ export function ReminderScreen(): JSX.Element | null {
           </button>
         </div>
         <p className="mt-6 text-[10px] font-medium uppercase tracking-[0.2em] text-white/35">
-          esc to skip
+          space / enter done · esc skip
         </p>
       </motion.div>
     </AnimatePresence>

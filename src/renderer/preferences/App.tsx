@@ -8,6 +8,7 @@ import { BlinkPage } from './pages/BlinkPage'
 import { RemindersPage } from './pages/RemindersPage'
 import { InsightsPage } from './pages/InsightsPage'
 import { AboutPage } from './pages/AboutPage'
+import { DevPage } from './pages/DevPage'
 import type { StatusPayload, UpdateInfo, FocusState } from '../../shared/ipc'
 
 const PAGE_TITLES: Record<PageId, string> = {
@@ -16,7 +17,8 @@ const PAGE_TITLES: Record<PageId, string> = {
   blink: 'Blink Reminders',
   reminders: 'Reminders',
   insights: 'Insights',
-  about: 'About'
+  about: 'About',
+  dev: 'Developer'
 }
 
 export function App(): JSX.Element {
@@ -156,6 +158,7 @@ export function App(): JSX.Element {
           {page === 'reminders' && <RemindersPage settings={settings} update={update} />}
           {page === 'insights' && <InsightsPage />}
           {page === 'about' && <AboutPage />}
+          {import.meta.env.DEV && page === 'dev' && <DevPage settings={settings} />}
         </div>
       </main>
     </div>

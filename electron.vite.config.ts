@@ -19,7 +19,8 @@ export default defineConfig({
           preferences: resolve('src/renderer/preferences/index.html'),
           break: resolve('src/renderer/break/index.html'),
           blink: resolve('src/renderer/blink/index.html'),
-          reminder: resolve('src/renderer/reminder/index.html')
+          reminder: resolve('src/renderer/reminder/index.html'),
+          warning: resolve('src/renderer/warning/index.html')
         }
       }
     }

@@ -9,6 +9,9 @@ export const IPC = {
   breakExtend: 'break:extend',
   takeBreakNow: 'break:take-now',
   getBreak: 'break:get',
+  postponeUpcoming: 'break:postpone-upcoming',
+  devBreakSoon: 'dev:break-soon',
+  devBlinkSoon: 'dev:blink-soon',
   blinkDone: 'blink:done',
   takeBlinkNow: 'blink:take-now',
   status: 'status:update',
@@ -45,6 +48,9 @@ export interface BreakPayload {
 }
 
 export type BreakAction = 'complete' | 'skip' | 'postpone'
+
+/** How far "Postpone 5 min" pushes a break. */
+export const POSTPONE_MS = 5 * 60_000
 
 /** Per-press add-time increment and the cap on total extra time for a break. */
 export const BREAK_EXTEND_MS = 60_000

@@ -83,6 +83,8 @@ export function fmtSeconds(sec: number): string {
   return sec % 60 === 0 ? `${sec / 60} min` : `${Math.floor(sec / 60)} min ${sec % 60} sec`
 }
 
+export const fmtSecondsOrOff = (sec: number): string => (sec === 0 ? 'Off' : fmtSeconds(sec))
+
 /**
  * Numeric picker rendered as an iOS-style select over preset values. The
  * current value is injected into the list if it isn't a preset (e.g. saved

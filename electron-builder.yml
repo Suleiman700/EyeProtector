@@ -10,6 +10,8 @@ directories:
 # manifest. node_modules production deps are included by electron-builder.
 files:
   - out/**/*
+  # Tray icons, loaded at runtime by TrayController. Without them the tray is invisible.
+  - resources/**/*
   - package.json
 
 # App icons are generated from build/icon.png (1024×1024) for every platform.

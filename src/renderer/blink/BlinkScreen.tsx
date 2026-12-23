@@ -15,11 +15,13 @@ const IS_PRIMARY = new URLSearchParams(window.location.search).get('primary') ==
  */
 export function BlinkScreen(): JSX.Element {
   const [durationSec, setDurationSec] = useState(0)
+  const [strict, setStrict] = useState(true)
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>
     window.eyeprotector.getSettings().then((s) => {
       setDurationSec(s.blink.durationSec)
+      setStrict(s.blink.strict)
       if (IS_PRIMARY) {
         if (s.sound.enabled) playChime(s.sound.volume)
         timer = setTimeout(() => window.eyeprotector.blinkDone(), s.blink.durationSec * 1000)
@@ -104,8 +106,12 @@ export function BlinkScreen(): JSX.Element {
           )}
         </div>
 
-        <p className="mt-5 text-[10px] font-medium uppercase tracking-[0.2em] text-white/35">
-          esc to dismiss
+        {/* Always laid out, so the mascot doesn't shift once settings load. */}
+        <p
+          className="mt-5 text-[10px] font-medium uppercase tracking-[0.2em] text-white/35"
+          style={{ visibility: strict ? 'hidden' : 'visible' }}
+        >
+          space / enter done · esc skip
         </p>
       </motion.div>
     </div>

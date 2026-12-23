@@ -1,9 +1,10 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, Menu, shell } from 'electron'
 import { join } from 'path'
 import { SettingsStore } from './SettingsStore'
 import { StatsStore } from './StatsStore'
 import { OverlayManager } from './OverlayManager'
 import { BreakController } from './BreakController'
+import { BreakWarning } from './BreakWarning'
 import { BlinkOverlay } from './BlinkOverlay'
 import { BlinkController } from './BlinkController'
 import { ReminderPresenter } from './ReminderPresenter'
@@ -26,6 +27,7 @@ let tray: TrayController
 
 function openPreferences(): void {
   if (prefsWin) {
+    if (prefsWin.isMinimized()) prefsWin.restore()
     prefsWin.show()
     prefsWin.focus()
     return
@@ -55,8 +57,39 @@ function openPreferences(): void {
   }
 }
 
-app.whenReady().then(() => {
-  if (process.platform === 'darwin') app.dock?.hide() // tray-only app
+/**
+ * Cmd+Q closes the window and leaves the app in the menu bar; really quitting is
+ * the tray menu / About page. Done in the menu rather than by cancelling
+ * `before-quit`, which would also block macOS logout and shutdown.
+ */
+function installMacMenu(): void {
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      {
+        label: app.name,
+        submenu: [
+          { role: 'hide' },
+          { role: 'hideOthers' },
+          { type: 'separator' },
+          {
+            label: 'Close to Menu Bar',
+            accelerator: 'Command+Q',
+            click: () => prefsWin?.close()
+          }
+        ]
+      },
+      { role: 'editMenu' },
+      ...(app.isPackaged ? [] : [{ role: 'viewMenu' as const }]),
+      { role: 'windowMenu' }
+    ])
+  )
+}
+
+function main(): void {
+  if (process.platform === 'darwin') {
+    app.dock?.hide() // tray-only app
+    installMacMenu()
+  }
 
   const settings = new SettingsStore()
   const stats = new StatsStore()
@@ -91,10 +124,24 @@ app.whenReady().then(() => {
     if (prefsWin && !prefsWin.isDestroyed()) prefsWin.webContents.send(IPC.updateAvailable, info)
   })
 
-  const controller = new BreakController(settings, overlay, broadcastStatus, stats)
+  const breakWarning = new BreakWarning()
+  const controller = new BreakController(
+    settings,
+    overlay,
+    broadcastStatus,
+    stats,
+    breakWarning
+  )
   overlay.onEscape = () => controller.handleAction('skip')
+  overlay.onDone = () => controller.handleAction('complete')
   overlay.onPostpone = () => controller.handleAction('postpone')
-  const blinkController = new BlinkController(settings, blinkOverlay, isScreenBusy)
+  const blinkController = new BlinkController(
+    settings,
+    blinkOverlay,
+    new BreakWarning(),
+    isScreenBusy,
+    () => breakWarning.isVisible()
+  )
   const reminderController = new ReminderController(settings, reminderPresenter, isScreenBusy)
 
   tray = new TrayController({
@@ -111,6 +158,11 @@ app.whenReady().then(() => {
   ipcMain.handle(IPC.getBreak, () => overlay.getCurrentPayload())
   ipcMain.on(IPC.breakAction, (_e, action: BreakAction) => controller.handleAction(action))
   ipcMain.on(IPC.takeBreakNow, (_e, type?: 'short' | 'long') => controller.takeBreakNow(type))
+  ipcMain.on(IPC.postponeUpcoming, () => controller.postponeUpcoming())
+  if (!app.isPackaged) {
+    ipcMain.on(IPC.devBreakSoon, () => controller.devBreakSoon())
+    ipcMain.on(IPC.devBlinkSoon, () => blinkController.devBlinkSoon())
+  }
   ipcMain.on(IPC.takeBlinkNow, () => blinkController.triggerNow())
   ipcMain.on(IPC.blinkDone, () => blinkOverlay.close('completed'))
   ipcMain.handle(IPC.getStats, () => stats.getAll())
@@ -203,7 +255,20 @@ app.whenReady().then(() => {
   // Check for a newer GitHub release once per launch, after startup settles —
   // skipped while battery saver is reducing activity. Failures are swallowed.
   if (!power.isActive()) setTimeout(() => void updates.check(), 4000)
-})
+
+  // Launching the app again reveals the running copy's window: Windows/Linux
+  // start a second process (which quits, below); macOS re-activates this one.
+  app.on('second-instance', () => openPreferences())
+  app.on('activate', () => openPreferences())
+}
+
+// Two copies would mean double overlays and two writers on the same settings.
+if (app.requestSingleInstanceLock()) {
+  app.whenReady().then(main)
+} else {
+  console.log('EyeProtector is already running; showing that window instead.')
+  app.quit()
+}
 
 app.on('window-all-closed', () => {
   // Tray app stays alive when windows close; quit only via the tray menu.
